@@ -3,7 +3,7 @@ description: Validate architectures and build a matrix with arch, runner OS, and
 
 inputs:
   architectures:
-    description: Architectures to build (JSON array, e.g., '["amd64", "aarch64"]')
+    description: Architectures to build (JSON array, e.g., '["amd64", "aarch64", "armv7", "armhf"]')
     required: true
   image-name:
     description: Image name without a tag (e.g., "base-python")
@@ -32,15 +32,22 @@ runs:
         matrix='{"include":[]}'
         for arch in $(jq -r '.[]' <<< "${ARCHITECTURES}"); do
           case "${arch}" in
-            amd64)   os="ubuntu-24.04" ;;
-            aarch64) os="ubuntu-24.04-arm" ;;
+            amd64)   os="ubuntu-24.04"; platform="linux/amd64" ;;
+            aarch64) os="ubuntu-24.04-arm"; platform="linux/arm64" ;;
+            armv7)   os="ubuntu-24.04"; platform="linux/arm/v7" ;;
+            armhf)   os="ubuntu-24.04"; platform="linux/arm/v6" ;;
             *)
-              echo "::error::Unsupported architecture: ${arch}. Supported values: amd64, aarch64"
+              echo "::error::Unsupported architecture: ${arch}. Supported values: amd64, aarch64, armv7, armhf"
               exit 1
               ;;
           esac
-          matrix=$(jq -c --arg arch "$arch" --arg os "$os" --arg image "${REGISTRY_PREFIX}/${arch}-${IMAGE_NAME}" \
-            '.include += [{arch: $arch, os: $os, image: $image}]' <<< "${matrix}")
+          matrix=$(jq -c \
+            --arg arch "$arch" \
+            --arg os "$os" \
+            --arg platform "$platform" \
+            --arg image "${REGISTRY_PREFIX}/${arch}-${IMAGE_NAME}" \
+            '.include += [{arch: $arch, os: $os, platform: $platform, image: $image}]' \
+            <<< "${matrix}")
         done
 
         echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
